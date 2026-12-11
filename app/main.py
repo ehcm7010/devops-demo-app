@@ -1,0 +1,35 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from .database import get_conn, init_db
+from .models import ItemIn, ItemOut
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+app = FastAPI(title="DevOps Demo API", lifespan=lifespan)
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.get("/items", response_model=list[ItemOut])
+def list_items():
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, name FROM items ORDER BY id;")
+            rows = cur.fetchall()
+    return [{"id": r[0], "name": r[1]} for r in rows]
+
+@app.post("/items", response_model=ItemOut, status_code=201)
+def create_item(item: ItemIn):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO items (name) VALUES (%s) RETURNING id, name;",
+                (item.name,),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return {"id": row[0], "name": row[1]}
