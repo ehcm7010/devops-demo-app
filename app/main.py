@@ -33,3 +33,8 @@ def create_item(item: ItemIn):
             row = cur.fetchone()
         conn.commit()
     return {"id": row[0], "name": row[1]}
+
+
+@app.get("/version")
+def version():
+    return {"version": "v2"}
