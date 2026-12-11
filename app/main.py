@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 from .database import get_conn, init_db
 from .models import ItemIn, ItemOut
 
@@ -9,6 +10,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="DevOps Demo API", lifespan=lifespan)
+Instrumentator().instrument(app).expose(app)
 
 @app.get("/health")
 def health():
