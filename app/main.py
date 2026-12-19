@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from prometheus_fastapi_instrumentator import Instrumentator
-from .database import get_conn, init_db
+from .database import get_conn, init_db, run_with_schema
 from .models import ItemIn, ItemOut
 
 @asynccontextmanager
@@ -18,22 +18,27 @@ def health():
 
 @app.get("/items", response_model=list[ItemOut])
 def list_items():
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM items ORDER BY id;")
-            rows = cur.fetchall()
+    def query():
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id, name FROM items ORDER BY id;")
+                return cur.fetchall()
+    rows = run_with_schema(query)
     return [{"id": r[0], "name": r[1]} for r in rows]
 
 @app.post("/items", response_model=ItemOut, status_code=201)
 def create_item(item: ItemIn):
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO items (name) VALUES (%s) RETURNING id, name;",
-                (item.name,),
-            )
-            row = cur.fetchone()
-        conn.commit()
+    def insert():
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO items (name) VALUES (%s) RETURNING id, name;",
+                    (item.name,),
+                )
+                row = cur.fetchone()
+            conn.commit()
+        return row
+    row = run_with_schema(insert)
     return {"id": row[0], "name": row[1]}
 
 
