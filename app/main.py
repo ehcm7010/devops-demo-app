@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from prometheus_fastapi_instrumentator import Instrumentator
 from .database import get_conn, init_db, run_with_schema
 from .models import ItemIn, ItemOut
@@ -41,6 +41,20 @@ def create_item(item: ItemIn):
     row = run_with_schema(insert)
     return {"id": row[0], "name": row[1]}
 
+@app.get("/items/{item_id}", response_model=ItemOut)
+def get_item(item_id: int):
+    def query():
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, name FROM items WHERE id = %s;",
+                    (item_id,),
+                )
+                return cur.fetchone()
+    row = run_with_schema(query)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Item no encontrado")
+    return {"id": row[0], "name": row[1]}
 
 @app.get("/version")
 def version():
