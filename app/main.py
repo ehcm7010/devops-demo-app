@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from typing import Annotated
+from fastapi import FastAPI, HTTPException, Path
 from prometheus_fastapi_instrumentator import Instrumentator
 from .database import get_conn, init_db, run_with_schema
 from .models import ItemIn, ItemOut
@@ -42,7 +43,7 @@ def create_item(item: ItemIn):
     return {"id": row[0], "name": row[1]}
 
 @app.get("/items/{item_id}", response_model=ItemOut)
-def get_item(item_id: int):
+def get_item(item_id: Annotated[int, Path(ge=1, le=2147483647)]):
     def query():
         with get_conn() as conn:
             with conn.cursor() as cur:

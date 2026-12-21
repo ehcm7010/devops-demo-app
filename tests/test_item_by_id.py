@@ -24,3 +24,15 @@ def test_get_item_with_invalid_id_returns_422():
     with TestClient(app) as client:
         r = client.get("/items/abc")
         assert r.status_code == 422
+
+
+def test_get_item_with_id_zero_returns_422():
+    with TestClient(app) as client:
+        r = client.get("/items/0")
+        assert r.status_code == 422
+
+
+def test_get_item_with_id_too_large_returns_422():
+    with TestClient(app) as client:
+        r = client.get("/items/2147483648")
+        assert r.status_code == 422
